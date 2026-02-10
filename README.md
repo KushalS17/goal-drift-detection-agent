@@ -1,309 +1,296 @@
-# Endee: High-Performance Open Source Vector Database
+# Goal Drift Detection Agent
 
-**Endee (nD)** is a specialized, high-performance vector database built for speed and efficiency. This guide covers supported platforms, dependency requirements, and detailed build instructions using both our automated installer and manual CMake configuration.
-
----
-
-## 1. System Requirements
-
-Before installing, ensure your system meets the following hardware and operating system requirements.
-
-### Supported Operating Systems
-
-* **Linux**: Ubuntu(22.04, 24.04, 25.04) Debian(12, 13), Rocky(8, 9, 10), Centos(8, 9, 10), Fedora(40, 42, 43)
-* **macOS**: Apple Silicon (M Series) only.
-
-### Required Dependencies
-
-The following packages are required for compilation.
-
- `clang-19`, `cmake`, `build-essential`, `libssl-dev`, `libcurl4-openssl-dev`
-
-> **Note:** The build system requires **Clang 19** (or a compatible recent Clang version) supporting C++20.
+AI-Powered Goal Tracking with Real-time Drift Detection Using Vector Similarity
 
 ---
 
-## 2. Quick Installation (Recommended)
+## Quick Start
 
-The easiest way to build **ndd** is using the included `install.sh` script. This script handles OS detection, dependency checks, and configuration automatically.
-
-### Usage
-
-Run the script from the root of the repository. You **must** provide arguments for the build mode and/or CPU optimization.
+### Docker Setup (Recommended)
 
 ```bash
-./install.sh [BUILD_MODE] [CPU_OPTIMIZATION]
+# Start all services
+start_docker.bat
+
+# Access the application
+# Web App: http://localhost:5000
+# Vector DB API: http://localhost:8080
 ```
 
-### Build Arguments
-
-You can combine one **Build Mode** and one **CPU Optimization** flag.
-
-#### Build Modes
-
-| Flag | Description | CMake Equivalent |
-| --- | --- | --- |
-| `--release` | **Default.** Optimized release build. |  |
-| `--debug_all` | Enables full debugging symbols. | `-DND_DEBUG=ON -DDEBUG=ON` |
-| `--debug_nd` | Enables NDD-specific logging/timing. | `-DND_DEBUG=ON` |
-
-#### CPU Optimization Options
-
-Select the flag matching your hardware to enable SIMD optimizations.
-
-| Flag | Description | Target Hardware |
-| --- | --- | --- |
-| `--avx2` | Enables AVX2 (FMA, F16C) | Modern x86_64 Intel/AMD |
-| `--avx512` | Enables AVX512 (F, BW, VNNI, FP16) | Server-grade x86_64 (Xeon/Epyc) |
-| `--neon` | Enables NEON (FP16, DotProd) | Apple Silicon / ARMv8.2+ |
-| `--sve2` | Enables SVE2 (INT8/16, FP16) | ARMv9 / SVE2 compatible |
-
-> **Note:** The `--avx512` build configuration enforces mandatory runtime checks for specific instruction sets. To successfully run this build, your CPU must support **`avx512` (Foundation), `avx512_fp16`, `avx512_vnni`, `avx512bw`, and `avx512_vpopcntdq`**; if any of these extensions are missing, the database will fail to initialize and exit immediately to avoid runtime crashes.
-
-
-### Example Commands
-
-**Build for Production (Intel/AMD with AVX2):**
+### Manual Setup
 
 ```bash
-./install.sh --release --avx2
-```
+# 1. Start vector database
+python run_endee_server.py
 
-**Example Build for Debugging (Apple Silicon):**
+# 2. Start web application
+docker-compose -f docker-compose-app-only.yml up -d --build
 
-```bash
-./install.sh --debug_all --neon
+# 3. Open browser
+# Navigate to http://localhost:5000
 ```
 
 ---
 
-## 3. Manual Build (Advanced)
+## Project Overview
 
-If you prefer to configure the build manually or integrate it into an existing install pipeline, you can use `cmake` directly.
+The Goal Drift Detection Agent is an AI-powered system that helps you stay aligned with your goals by detecting when your daily actions drift away from your intended objectives. Using advanced sentence transformers and cosine similarity algorithms, it provides real-time feedback on how well your actions support your goals.
 
-### Step 1: Prepare Build Directory
+### Core Components
 
-```bash
-mkdir build && cd build
+- **AI Model**: sentence-transformers/all-MiniLM-L6-v2 (384-dimensional embeddings)
+- **Vector Database**: Endee OSS with HTTP API
+- **Backend**: Python Flask with Socket.IO for real-time updates
+- **Frontend**: Bootstrap 5 + Plotly.js for interactive charts
+- **Algorithm**: Cosine similarity with configurable drift threshold
+
+### How It Works
+
+1. **Set Goals**: Define your objectives using natural language
+2. **Log Actions**: Record daily activities and progress
+3. **AI Analysis**: System analyzes semantic similarity between goals and actions
+4. **Drift Detection**: Get alerts when actions deviate from goals
+5. **Real-time Feedback**: Live dashboard with metrics and trends
+
+---
+
+## Architecture
+
 ```
-
-### Step 2: Configure
-
-Run `cmake` with the appropriate flags. You must manually define the compiler if it is not your system default.
-
-**Configuration Flags:**
-
-* **Debug Options:**
-* `-DDEBUG=ON` (Enable debug symbols/O0)
-* `-DND_DEBUG=ON` (Enable internal logging)
-
-
-* **SIMD Selectors (Choose One):**
-* `-DUSE_AVX2=ON`
-* `-DUSE_AVX512=ON`
-* `-DUSE_NEON=ON`
-* `-DUSE_SVE2=ON`
-
-
-**Example (x86_64 AVX512 Release):**
-
-```bash
-cmake -DCMAKE_BUILD_TYPE=Release \
-      -DUSE_AVX512=ON \
-      ..
-```
-
-### Step 3: Compile
-
-```bash
-make -j$(nproc)
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   AI Model     │    │ Vector DB      │    │  Web App       │
+│                │    │                │    │                │
+│ • Sentence     │    │ • Endee OSS    │    │ • Flask        │
+│   Transformers  │    │ • 384-dim      │    │ • Socket.IO     │
+│ • 384-dim      │    │   vectors       │    │ • Bootstrap 5   │
+│   embeddings   │    │ • Cosine sim    │    │ • Plotly.js    │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+         │                       │                       │
+         └───────────────────────┴───────────────────────┘
+                     Goal Drift Detection
 ```
 
 ---
 
-## 4. Running ndd
+## API Endpoints
 
-After a successful build, the binary will be generated in the `build/` directory.
+### Web Application (Port 5000)
 
-### Binary Naming
+```http
+# Get all goals
+GET /api/goals
+Response: {"goals": [...]}
 
-The output binary name depends on the SIMD flag used during compilation:
+# Add new goal
+POST /api/goals
+Content-Type: application/json
+Body: {
+    "text": "Learn Python",
+    "priority": "high",
+    "category": "career"
+}
+Response: {"success": true, "goal": {...}}
 
-* `ndd-avx2`
-* `ndd-avx512`
-* `ndd-neon` (or `ndd-neon-darwin` for mac)
-* `ndd-sve2`
+# Get all actions
+GET /api/actions
+Response: {"actions": [...]}
 
-### Runtime Environment Variables
+# Log new action
+POST /api/actions
+Content-Type: application/json
+Body: {
+    "text": "Completed tutorial",
+    "priority": "medium",
+    "category": "learning"
+}
+Response: {"success": true, "action": {...}}
 
-Some enviroment variables **ndd** reads at runtime:
-
-* `NDD_DATA_DIR`: Defines the data directory
-* `NDD_AUTH_TOKEN`: Optional authentication token (see below)
-
-### Authentication
-
-**ndd** supports two authentication modes:
-
-**Open Mode (No Authentication)** - Default when `NDD_AUTH_TOKEN` is not set:
-```bash
-# All APIs work without authentication
-./build/ndd-avx2
-curl http://{{BASE_URL}}/api/v1/index/list
+# Detect drift
+POST /api/detect_drift
+Response: {"success": true, "drift": {...}}
 ```
 
-**Token Mode** - When `NDD_AUTH_TOKEN` is set:
-```bash
-# Generate a secure token
-export NDD_AUTH_TOKEN=$(openssl rand -hex 32)
-./build/ndd-avx2
+### Vector Database (Port 8080)
 
-# All protected APIs require the token in Authorization header
-curl -H "Authorization: $NDD_AUTH_TOKEN" http://{{BASE_URL}}/api/v1/index/list
-```
+```http
+# Health check
+GET /health
+Response: {"service":"endee-oss","status":"healthy","version":"1.0.0"}
 
-### Execution Example
+# Get statistics
+GET /stats
+Response: {"dimension":384,"status":"running","total_vectors":5,"type_distribution":{"action":2,"goal":3}}
 
-To run the database using the AVX2 binary and a local `data` folder:
+# Add vector
+POST /vectors
+Content-Type: application/json
+Body: {
+    "vector": [0.1, 0.2, 0.3],
+    "metadata": {"type": "goal"}
+}
+Response: {"id":"uuid","message":"Vector added successfully"}
 
-```bash
-# 1. Create the data directory
-mkdir -p ./data
-
-# 2. Export the environment variable and run
-export NDD_DATA_DIR=$(pwd)/data
-./build/ndd-avx2
-```
-
-Alternatively, as a single line:
-
-```bash
-NDD_DATA_DIR=./data ./build/ndd-avx2
+# Search vectors
+POST /search
+Content-Type: application/json
+Body: {
+    "vector": [0.1, 0.2, 0.3],
+    "top_k": 5
+}
+Response: {"count":1,"results":[...]}
 ```
 
 ---
-## 5. Docker Deployment
 
-We provide a Dockerfile for easy containerization. This ensures a consistent runtime environment and simplifies the deployment process across various platforms.
+## Usage Examples
 
-### Build the Image
+### Web Interface
 
-You **must** specify the target architecture (`avx2`, `avx512`, `neon`, `sve2`) using the `BUILD_ARCH` build argument. You can optionally enable a debug build using the `DEBUG` argument.
+1. Open http://localhost:5000
+2. Set goals with priority and category
+3. Log daily actions
+4. Monitor drift detection alerts
+5. View similarity trends and analytics
 
-```bash
-# Production Build (AVX2) (for x86_64 systems)
-docker build --ulimit nofile=100000:100000 --build-arg BUILD_ARCH=avx2 -t endee-oss:latest -f ./infra/Dockerfile .
+### Programmatic Usage
 
-# Debug Build (Neon) (for arm64, mac apple silicon)
-docker build --ulimit nofile=100000:100000 --build-arg BUILD_ARCH=neon --build-arg DEBUG=true -t endee-oss:latest -f ./infra/Dockerfile .
+```python
+from app.unified_agent import UnifiedGoalDriftAgent
+
+# Initialize agent
+agent = UnifiedGoalDriftAgent()
+
+# Set a goal
+goal_id = agent.set_goal(
+    "Learn Python programming", 
+    priority="high", 
+    category="career"
+)
+
+# Log actions
+action_id = agent.log_action(
+    "Completed Python tutorial chapter 1",
+    category="learning",
+    priority="medium"
+)
+
+# Detect drift
+is_drift, similarity, metrics = agent.detect_drift()
+print(f"Drift detected: {is_drift}")
+print(f"Similarity score: {similarity:.3f}")
 ```
-
-### Run the Container
-
-The container exposes port `8080` and stores data in `/data` inside container. You should persist this data using a docker volume.
-
-```bash
-docker run \
-  -p 8080:8080 \
-  -v endee-data:/data \
-  --name endee-server \
-  endee-oss:latest
-```
-
-### Alternatively: Docker Compose
-
-You can also use `docker-compose` to run the service.
-
-1. Start the container:
-   ```bash
-   docker-compose up
-   ```
 
 ---
 
-## 6. Running Docker container from registry
+## Configuration
 
-You can run Endee directly using the pre-built image from Docker Hub without building locally.
-
-### Using Docker Compose
-
-Create a new directory for Endee:
+### Environment Variables
 
 ```bash
-mkdir endee && cd endee
+# Endee OSS Configuration
+ENDEE_HOST=localhost          # Default: localhost
+ENDEE_PORT=8080            # Default: 8080
+ENDEE_AUTH_TOKEN=           # Default: empty
+
+# Flask Configuration
+FLASK_ENV=production         # Default: production
+FLASK_DEBUG=False           # Default: False
 ```
 
-Inside this directory, create a file named `docker-compose.yml` and copy the following content into it:
+### Custom Threshold
 
-```yaml
-services:
-  endee:
-    image: endeeio/endee-server:latest
-    container_name: endee-server
-    ports:
-      - "8080:8080"
-    environment:
-      NDD_NUM_THREADS: 0
-      NDD_AUTH_TOKEN: ""  # Optional: set for authentication
-    volumes:
-      - endee-data:/data
-    restart: unless-stopped
-
-volumes:
-  endee-data:
+```python
+# Initialize with custom drift threshold
+agent = UnifiedGoalDriftAgent(
+    data_dir="./my_data",
+    drift_threshold=0.60  # Higher = more sensitive
+)
 ```
-
-Then run:
-```bash
-docker compose up -d
-```
-
-for more details visit [docs.endee.io](https://docs.endee.io/quick-start)
 
 ---
 
-## Contribution
+## Run Commands
 
-We welcome contributions from the community to help make vector search faster and more accessible for everyone. To contribute:
+### Start Services
 
-* **Submit Pull Requests**: Have a fix or a new feature? Fork the repo, create a branch, and send a PR.
-* **Report Issues**: Found a bug or a performance bottleneck? Open an issue on GitHub with steps to reproduce it.
-* **Suggest Improvements**: We are always looking to optimize performance; feel free to suggest new CPU target optimizations or architectural enhancements.
-* **Feature Requests**: If there is a specific functionality you need, start a discussion in the issues section.
+```bash
+# Windows (Recommended)
+start_docker.bat
+
+# Linux/Mac
+./start_docker.sh
+
+# Manual Docker
+docker-compose -f docker-compose-app-only.yml up -d --build
+
+# Local Development
+python run_endee_server.py
+cd webapp && python app.py
+```
+
+### Stop Services
+
+```bash
+# Stop Docker containers
+docker-compose -f docker-compose-app-only.yml down
+
+# Stop local servers
+# Press Ctrl+C in terminal
+```
+
+### Monitor Services
+
+```bash
+# Check Docker containers
+docker ps
+
+# View container logs
+docker logs goal-drift-app
+
+# Check vector database
+curl http://localhost:8080/health
+curl http://localhost:8080/stats
+```
+
+---
+
+## Troubleshooting
+
+### Common Issues
+
+**Problem**: Port 5000 not accessible
+```bash
+# Check container status
+docker ps
+
+# Check container logs
+docker logs goal-drift-app
+
+# Restart container
+docker-compose -f docker-compose-app-only.yml restart
+```
+
+**Problem**: Port 8080 not accessible
+```bash
+# Check if Endee OSS is running
+curl http://localhost:8080/health
+
+# Restart Endee OSS
+python run_endee_server.py
+```
+
+**Problem**: Drift detection not working
+```bash
+# Verify both goals and actions exist
+curl http://localhost:5000/api/goals
+curl http://localhost:5000/api/actions
+
+# Check vector database
+curl http://localhost:8080/stats
+```
 
 ---
 
 ## License
 
-Endee is open source software licensed under the
-**Apache License 2.0**.
-
-You are free to use, modify, and distribute this software for
-personal, commercial, and production use.
-
-See the LICENSE file for full license terms.
-
----
-
-## Trademark and Branding
-
-“Endee” and the Endee logo are trademarks of Endee Labs.
-
-The Apache License 2.0 does **not** grant permission to use the Endee name,
-logos, or branding in a way that suggests endorsement or affiliation.
-
-If you offer a hosted or managed service based on this software, you must:
-- Use your own branding
-- Avoid implying it is an official Endee service
-
-For trademark or branding permissions, contact: enterprise@endee.io
-
----
-
-## Third-Party Software
-
-This project includes or depends on third-party software components that are
-licensed under their respective open source licenses.
-
-Use of those components is governed by the terms and conditions of their
-individual licenses, not by the Apache License 2.0 for this project.
+This project is licensed under the MIT License - see LICENSE file for details.

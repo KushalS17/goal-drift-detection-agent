@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Goal Drift Detection Agent - Dashboard</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <!-- Socket.IO -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #2E86AB;
+            --secondary-color: #A23B72;
+            --success-color: #28a745;
+            --warning-color: #ffc107;
+            --danger-color: #dc3545;
+            --dark-color: #343a40;
+            --light-color: #f8f9fa;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .dashboard-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            margin: 20px auto;
+            max-width: 1400px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .header-section {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 30px;
+            border-radius: 20px 20px 0 0;
+            text-align: center;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            margin-bottom: 20px;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            font-weight: 600;
+            border: none;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            border: none;
+            border-radius: 25px;
+            padding: 10px 25px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(46, 134, 171, 0.4);
+        }
+        
+        .metric-card {
+            text-align: center;
+            padding: 20px;
+            border-radius: 15px;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+        
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent; /* Fallback for browsers that don't support background-clip */
+        }
+        
+        .metric-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .goal-item, .action-item {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--primary-color);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .action-item {
+            border-left-color: var(--secondary-color);
+        }
+        
+        .goal-item:hover, .action-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .priority-badge {
+            font-size: 0.8rem;
+            padding: 3px 8px;
+            border-radius: 12px;
+        }
+        
+        .priority-high {
+            background-color: #dc3545;
+            color: white;
+        }
+        
+        .priority-medium {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .priority-low {
+            background-color: #28a745;
+            color: white;
+        }
+        
+        .drift-alert {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            animation: pulse 2s infinite;
+        }
+        
+        .no-drift {
+            background: linear-gradient(135deg, #28a745, #20c997);
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            margin-bottom: 20px;
+        }
+        
+        .form-control, .form-select {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            transition: all 0.3s ease;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 0.2rem rgba(46, 134, 171, 0.25);
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            animation: blink 2s infinite;
+        }
+        
+        .status-connected {
+            background-color: #28a745;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-4">
+        <div class="dashboard-container">
+            <!-- Header -->
+            <div class="header-section">
+                <h1 class="mb-3">
+                    <i class="fas fa-bullseye me-3"></i>
+                    Goal Drift Detection Agent
+                </h1>
+                <p class="mb-0">AI-powered goal alignment monitoring with real-time drift detection</p>
+                <div class="mt-3">
+                    <span class="status-indicator status-connected"></span>
+                    <span>Real-time Connection Active</span>
+                </div>
+            </div>
+            
+            <div class="p-4">
+                <!-- Metrics Dashboard -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value" id="goals-count">0</div>
+                            <div class="metric-label">Goals Set</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value" id="actions-count">0</div>
+                            <div class="metric-label">Actions Logged</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value" id="similarity-score">0.00</div>
+                            <div class="metric-label">Similarity Score</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="metric-card">
+                            <div class="metric-value" id="drift-status">Safe</div>
+                            <div class="metric-label">Drift Status</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Drift Alert -->
+                <div id="drift-alert" class="drift-alert no-drift" style="display: none;">
+                    <h5><i class="fas fa-exclamation-triangle me-2"></i>Drift Alert</h5>
+                    <p class="mb-0" id="drift-message">Your actions are drifting from your goals. Time to refocus!</p>
+                </div>
+                
+                <div class="row">
+                    <!-- Goals Section -->
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-target me-2"></i>Goals</h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="goal-form" class="mb-3">
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="goal-text" placeholder="Enter your goal..." required>
+                                        <select class="form-select" id="goal-priority" style="max-width: 120px;">
+                                            <option value="low">Low</option>
+                                            <option value="medium" selected>Medium</option>
+                                            <option value="high">High</option>
+                                        </select>
+                                        <select class="form-select" id="goal-category" style="max-width: 120px;">
+                                            <option value="general">General</option>
+                                            <option value="career">Career</option>
+                                            <option value="health">Health</option>
+                                            <option value="learning">Learning</option>
+                                            <option value="personal">Personal</option>
+                                        </select>
+                                        <button class="btn btn-primary" type="submit">
+                                            <i class="fas fa-plus"></i> Add Goal
+                                        </button>
+                                    </div>
+                                </form>
+                                
+                                <div id="goals-list" class="goals-container">
+                                    <!-- Goals will be added here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Actions Section -->
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>Actions</h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="action-form" class="mb-3">
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="action-text" placeholder="What did you do?" required>
+                                        <select class="form-select" id="action-priority" style="max-width: 120px;">
+                                            <option value="low">Low</option>
+                                            <option value="medium" selected>Medium</option>
+                                            <option value="high">High</option>
+                                        </select>
+                                        <select class="form-select" id="action-category" style="max-width: 120px;">
+                                            <option value="general">General</option>
+                                            <option value="work">Work</option>
+                                            <option value="learning">Learning</option>
+                                            <option value="exercise">Exercise</option>
+                                            <option value="leisure">Leisure</option>
+                                        </select>
+                                        <button class="btn btn-primary" type="submit">
+                                            <i class="fas fa-plus"></i> Log Action
+                                        </button>
+                                    </div>
+                                </form>
+                                
+                                <div id="actions-list" class="actions-container">
+                                    <!-- Actions will be added here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Charts Section -->
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="chart-container">
+                            <h5 class="mb-3"><i class="fas fa-chart-line me-2"></i>Similarity Trend</h5>
+                            <div id="similarity-chart"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="chart-container">
+                            <h5 class="mb-3"><i class="fas fa-chart-bar me-2"></i>Categories Distribution</h5>
+                            <div id="categories-chart"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Controls -->
+                <div class="row mt-4">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <button class="btn btn-primary me-2" onclick="detectDrift()">
+                                    <i class="fas fa-search me-2"></i>Detect Drift
+                                </button>
+                                <button class="btn btn-success me-2" onclick="refreshCharts()">
+                                    <i class="fas fa-sync me-2"></i>Refresh Charts
+                                </button>
+                                <button class="btn btn-info me-2" onclick="exportData()">
+                                    <i class="fas fa-download me-2"></i>Export Data
+                                </button>
+                                <button class="btn btn-warning" onclick="clearSession()">
+                                    <i class="fas fa-trash me-2"></i>Clear Session
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Initialize Socket.IO
+        const socket = io();
+        
+        // Page state
+        let goals = [];
+        let actions = [];
+        let driftHistory = [];
+        
+        // Socket.IO event handlers
+        socket.on('connect', function(data) {
+            console.log('Connected to server:', data);
+            loadInitialData();
+        });
+        
+        socket.on('goal_added', function(goal) {
+            console.log('Goal added via WebSocket:', goal);
+            goals.push(goal);
+            updateGoalsList();
+            updateMetrics();
+            showNotification('Goal added successfully!', 'success');
+        });
+        
+        socket.on('action_added', function(action) {
+            actions.push(action);
+            updateActionsList();
+            updateMetrics();
+            showNotification('Action logged successfully!', 'success');
+        });
+        
+        socket.on('drift_detected', function(drift) {
+            driftHistory.push(drift);
+            updateDriftAlert(drift);
+            updateMetrics();
+            refreshCharts();
+        });
+        
+        // Form handlers
+        document.getElementById('goal-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const goalData = {
+                text: document.getElementById('goal-text').value,
+                priority: document.getElementById('goal-priority').value,
+                category: document.getElementById('goal-category').value
+            };
+            
+            fetch('/api/goals', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(goalData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Goal API response:', data);
+                if (data.success) {
+                    document.getElementById('goal-text').value = '';
+                    // UI will be updated via WebSocket event
+                    showNotification('Goal added successfully!', 'success');
+                }
+            })
+            .catch(error => {
+                console.error('Error adding goal:', error);
+                showNotification('Error adding goal', 'danger');
+            });
+        });
+        
+        document.getElementById('action-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const actionData = {
+                text: document.getElementById('action-text').value,
+                priority: document.getElementById('action-priority').value,
+                category: document.getElementById('action-category').value
+            };
+            
+            fetch('/api/actions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(actionData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Action API response:', data);
+                if (data.success) {
+                    document.getElementById('action-text').value = '';
+                    // UI will be updated via WebSocket event
+                    showNotification('Action logged successfully!', 'success');
+                }
+            })
+            .catch(error => {
+                console.error('Error logging action:', error);
+                showNotification('Error logging action', 'danger');
+            });
+        });
+        
+        // Load initial data
+        function loadInitialData() {
+            Promise.allSettled([
+                fetch('/api/goals').then(r => r.json()),
+                fetch('/api/actions').then(r => r.json()),
+                fetch('/api/stats').then(r => r.json())
+            ])
+            .then(results => {
+                console.log('Initial data loaded with Promise.allSettled:', results);
+                
+                const goalsResult = results[0];
+                const actionsResult = results[1];
+                const statsResult = results[2];
+                
+                if (goalsResult.status === 'fulfilled') {
+                    goals = goalsResult.value.goals || [];
+                    console.log('Goals loaded:', goals);
+                } else {
+                    console.error('Failed to load goals:', goalsResult.reason);
+                    goals = [];
+                }
+                
+                if (actionsResult.status === 'fulfilled') {
+                    actions = actionsResult.value.actions || [];
+                    console.log('Actions loaded:', actions);
+                } else {
+                    console.error('Failed to load actions:', actionsResult.reason);
+                    actions = [];
+                }
+                
+                if (statsResult.status === 'fulfilled') {
+                    console.log('Stats loaded:', statsResult.value);
+                } else {
+                    console.error('Failed to load stats:', statsResult.reason);
+                }
+                
+                updateGoalsList();
+                updateActionsList();
+                updateMetrics();
+                refreshCharts();
+            })
+            .catch(error => {
+                console.error('Error loading initial data:', error);
+                console.error('Error details:', error.message, error.stack);
+            });
+        }
+        
+        // Update UI functions
+        function updateGoalsList() {
+            const container = document.getElementById('goals-list');
+            container.innerHTML = '';
+            
+            goals.forEach(goal => {
+                const goalElement = document.createElement('div');
+                goalElement.className = 'goal-item fade-in';
+                goalElement.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="mb-1">${goal.text}</h6>
+                            <small class="text-muted">
+                                <span class="priority-badge priority-${goal.priority}">${goal.priority}</span>
+                                <span class="ms-2">${goal.category}</span>
+                                <span class="ms-2">${goal.actions_count} actions</span>
+                            </small>
+                        </div>
+                        <small class="text-muted">${formatTime(goal.timestamp)}</small>
+                    </div>
+                `;
+                container.appendChild(goalElement);
+            });
+        }
+        
+        function updateActionsList() {
+            const container = document.getElementById('actions-list');
+            container.innerHTML = '';
+            
+            // Show last 10 actions
+            const recentActions = actions.slice(-10).reverse();
+            
+            recentActions.forEach(action => {
+                const actionElement = document.createElement('div');
+                actionElement.className = 'action-item fade-in';
+                actionElement.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="mb-1">${action.text}</h6>
+                            <small class="text-muted">
+                                <span class="priority-badge priority-${action.priority}">${action.priority}</span>
+                                <span class="ms-2">${action.category}</span>
+                            </small>
+                        </div>
+                        <small class="text-muted">${formatTime(action.timestamp)}</small>
+                    </div>
+                `;
+                container.appendChild(actionElement);
+            });
+        }
+        
+        function updateMetrics() {
+            console.log('Updating metrics:', {
+                goalsCount: goals.length,
+                actionsCount: actions.length,
+                driftHistoryLength: driftHistory.length
+            });
+            
+            document.getElementById('goals-count').textContent = goals.length;
+            document.getElementById('actions-count').textContent = actions.length;
+            
+            if (driftHistory.length > 0) {
+                const latestDrift = driftHistory[driftHistory.length - 1];
+                if (latestDrift && latestDrift.similarity !== null && latestDrift.similarity !== undefined) {
+                    document.getElementById('similarity-score').textContent = latestDrift.similarity.toFixed(2);
+                    
+                    const driftStatus = document.getElementById('drift-status');
+                    if (latestDrift.is_drift) {
+                        driftStatus.textContent = 'Drift!';
+                        driftStatus.style.color = '#dc3545';
+                    } else {
+                        driftStatus.textContent = 'Safe';
+                        driftStatus.style.color = '#28a745';
+                    }
+                } else {
+                    document.getElementById('similarity-score').textContent = '0.00';
+                    document.getElementById('drift-status').textContent = 'No Data';
+                    document.getElementById('drift-status').style.color = '#6c757d';
+                }
+            } else {
+                document.getElementById('similarity-score').textContent = '0.00';
+                document.getElementById('drift-status').textContent = 'No Data';
+                document.getElementById('drift-status').style.color = '#6c757d';
+            }
+        }
+        
+        function updateDriftAlert(drift) {
+            const alertElement = document.getElementById('drift-alert');
+            const messageElement = document.getElementById('drift-message');
+            
+            if (!drift || drift.similarity === null || drift.similarity === undefined) {
+                alertElement.style.display = 'none';
+                return;
+            }
+            
+            if (drift.is_drift) {
+                alertElement.style.display = 'block';
+                alertElement.className = 'drift-alert';
+                messageElement.textContent = `Drift detected! Similarity: ${drift.similarity.toFixed(3)}. Trend: ${drift.trend || 'unknown'}. Confidence: ${((drift.confidence || 0) * 100).toFixed(1)}%`;
+            } else {
+                alertElement.style.display = 'block';
+                alertElement.className = 'drift-alert no-drift';
+                messageElement.textContent = `No drift detected. Similarity: ${drift.similarity.toFixed(3)}. Keep up the good work!`;
+            }
+        }
+        
+        function refreshCharts() {
+            // Load similarity chart
+            fetch('/api/charts/similarity')
+                .then(r => r.json())
+                .then(data => {
+                    console.log('Similarity chart data:', data);
+                    if (data.chart) {
+                        Plotly.newPlot('similarity-chart', JSON.parse(data.chart).data, JSON.parse(data.chart).layout, {responsive: true});
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading similarity chart:', error);
+                });
+            
+            // Load categories chart
+            fetch('/api/charts/categories')
+                .then(r => r.json())
+                .then(data => {
+                    console.log('Categories chart data:', data);
+                    if (data.chart) {
+                        Plotly.newPlot('categories-chart', JSON.parse(data.chart).data, JSON.parse(data.chart).layout, {responsive: true});
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading categories chart:', error);
+                });
+        }
+        
+        // Control functions
+        function detectDrift() {
+            fetch('/api/detect_drift', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Drift detection response:', data);
+                if (data.success) {
+                    showNotification('Drift detection completed!', 'success');
+                }
+            })
+            .catch(error => {
+                console.error('Error detecting drift:', error);
+                console.error('Drift error details:', error.message, error.stack);
+                showNotification('Error detecting drift', 'danger');
+            });
+        }
+        
+        function exportData() {
+            fetch('/api/export')
+                .then(r => r.json())
+                .then(data => {
+                    console.log('Export data response:', data);
+                    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `goal-drift-data-${new Date().toISOString().split('T')[0]}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showNotification('Data exported successfully!', 'success');
+                })
+                .catch(error => {
+                    console.error('Error exporting data:', error);
+                    console.error('Export error details:', error.message, error.stack);
+                    showNotification('Error exporting data', 'danger');
+                });
+        }
+        
+        function clearSession() {
+            if (confirm('Are you sure you want to clear all session data? This cannot be undone.')) {
+                goals = [];
+                actions = [];
+                driftHistory = [];
+                updateGoalsList();
+                updateActionsList();
+                updateMetrics();
+                document.getElementById('drift-alert').style.display = 'none';
+                showNotification('Session cleared successfully!', 'warning');
+            }
+        }
+        
+        // Utility functions
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString();
+        }
+        
+        function showNotification(message, type) {
+            // Create toast notification
+            const toastHtml = `
+                <div class="toast align-items-center text-white bg-${type} border-0" role="alert">
+                    <div class="d-flex">
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                    </div>
+                </div>
+            `;
+            
+            const toastContainer = document.createElement('div');
+            toastContainer.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+            toastContainer.innerHTML = toastHtml;
+            document.body.appendChild(toastContainer);
+            
+            const toast = new bootstrap.Toast(toastContainer.querySelector('.toast'));
+            toast.show();
+            
+            setTimeout(() => {
+                document.body.removeChild(toastContainer);
+            }, 5000);
+        }
+        
+        // Initialize charts on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(() => {
+                refreshCharts();
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

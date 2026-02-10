@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  # Goal Drift Detection Web App (connects to local Endee OSS)
+  goal-drift-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: goal-drift-app
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - ENDEE_HOST=host.docker.internal
+      - ENDEE_PORT=8080
+      - ENDEE_AUTH_TOKEN=
+    volumes:
+      - ./app/data:/app/data
+      - ./webapp_data:/app/webapp_data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
